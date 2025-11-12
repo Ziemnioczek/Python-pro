@@ -1,0 +1,84 @@
+import discord
+from discord.ext import commands
+from discord.ext.commands import has_permissions
+import random
+import os
+
+# --- Intencje (konieczne do eventów) ---
+intents = discord.Intents.default()
+intents.message_content = True
+intents.members = True
+
+
+# --- Klasa bota ---
+class MyBot(commands.Bot):
+    def __init__(self):
+        super().__init__(command_prefix="?", intents=intents)
+        self.remove_command("help")  # usuwamy wbudowaną komendę help
+
+    async def on_ready(self):
+        print(f"✅ Bot online jako {self.user}")
+
+    async def on_member_join(self, member):
+        kanal = discord.utils.get(member.guild.channels, id=1433151952065134712)
+        if kanal:
+            await kanal.send(f"{member.mention} dołączył na serwer 🎉")
+
+    async def on_member_remove(self, member):
+        kanal = discord.utils.get(member.guild.channels, id=1433151463089246329)
+        if kanal:
+            await kanal.send(f"{member.mention} opuścił serwer 😢")
+
+
+# --- Tworzymy instancję klasy ---
+bot = MyBot()
+
+
+# --- Komendy ---
+@bot.command()
+async def help(ctx):
+    embed = discord.Embed(title="Help", description="Lista komend", color=0xd21919)
+    embed.add_field(name="?help", value="Pokazuje okienko z komendami", inline=True)
+    embed.add_field(name="?ban", value="Banuje osobę z serwera", inline=False)
+    embed.add_field(name="?kick", value="Wyrzuca osobę z serwera", inline=False)
+    await ctx.send(embed=embed)
+
+
+@bot.command()
+@has_permissions(ban_members=True)
+async def ban(ctx, member: discord.Member, *, reason="Brak powodu"):
+    await member.ban(reason=reason)
+    await ctx.send(f"✅ {member.mention} został zbanowany. Powód: {reason}")
+
+
+@bot.command()
+@has_permissions(kick_members=True)
+async def kick(ctx, member: discord.Member, *, reason="Brak powodu"):
+    await member.kick(reason=reason)
+    await ctx.send(f"✅ {member.mention} został wyrzucony. Powód: {reason}")
+
+
+# --- Obsługa błędów ---
+@ban.error
+async def ban_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.send("❌ Nie masz uprawnień do banowania użytkowników.")
+    elif isinstance(error, commands.MissingRequiredArgument):
+        await ctx.send("⚠️ Użycie: `?ban @użytkownik [powód]`")
+
+
+@kick.error
+async def kick_error(ctx, error):
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.send("❌ Nie masz uprawnień do wyrzucania użytkowników.")
+    elif isinstance(error, commands.MissingRequiredArgument):
+        await ctx.send("⚠️ Użycie: `?kick @użytkownik [powód]`")
+
+
+# --- Start bota ---
+if __name__ == "__main__":
+    TOKEN = os.getenv("DISCORD_TOKEN")  # użyj zmiennej środowiskowej!
+    if not TOKEN:
+        print("❌ Brak tokena! Ustaw zmienną środowiskową DISCORD_TOKEN.")
+    else:
+        bot.run(TOKEN)
